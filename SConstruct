@@ -1,0 +1,49 @@
+import os
+# from SCons import Environment
+import SCons.Environment
+
+
+vars = Variables()
+vars.Add('com_port', 'Com port for upload', 'COM5')
+
+
+
+env = Environment(
+    variables=vars,
+    tools=[
+        'cc',
+        'link'
+    ],
+    CC = 'avr-gcc',
+    LINK='avr-gcc',
+    OBJ_COPY='avr-objcopy',
+    OBJSUFFIX='.o',
+    PROGSUFFIX=".hex",
+    AVRDUDE="avrdude",
+    CPPDEFINES=[
+        # '__AVR_ATmega328P__',
+        'F_CPU=16000000UL'
+    ],
+    CPPFLAGS=[
+        '-mmcu=atmega328p',
+        '-O1'
+    ],
+    LINKFLAGS=[
+        '-mmcu=atmega328p',
+    ]
+)
+
+env.Append(ENV={
+    'PATH': [
+        '../avr8-gnu-toolchain/bin',
+        '../avrdude'
+    ]
+})
+
+
+
+hex = env.Program('source/main.c')
+
+elf = env.Command('source/main.elf', hex, '$OBJ_COPY -O ihex -R .eeprom $SOURCE $TARGET ')
+
+env.Command('upload', elf, "$AVRDUDE -c arduino -P $com_port -b 115200 -patmega328p -D -U flash:w:${SOURCE}:i")
