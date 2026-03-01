@@ -3,12 +3,12 @@
 #include <util/delay.h>
 
 volatile uint16_t top_value = 16000;    // controls frequency (Timer1 OCR1A). Example default.
-const uint16_t fixed_width_us = 100;    // fixed pulse width in microseconds
-const uint32_t F_CPU_HZ = 16000000UL;   // CPU clock
+const uint16_t fixed_width_us = 200;    // fixed pulse width in microseconds
+// const uint32_t F_CPU_HZ = 16000000UL;   // CPU clock
 
 // Helper: convert microseconds to timer ticks with prescaler 8
 static inline uint16_t us_to_ticks(uint32_t us) {
-    return (uint16_t)((F_CPU_HZ / 8UL) * us / 1000000UL);
+    return (uint16_t)((F_CPU / 8UL) * us / 1000000UL);
 }
 
 ISR(TIMER1_COMPA_vect) {

@@ -26,10 +26,12 @@ env = Environment(
     ],
     CPPFLAGS=[
         '-mmcu=atmega328p',
-        '-O1'
+        '-O1',
+        '-fdiagnostics-color=always'
     ],
     LINKFLAGS=[
         '-mmcu=atmega328p',
+        '-fdiagnostics-color=always'
     ]
 )
 
