@@ -2,3 +2,5 @@
 
 *.hex
 *.o
+*.elf
+*.dblite
