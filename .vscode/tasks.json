@@ -12,6 +12,32 @@
 				"$gcc"
 			],
 			"group": "build",
+		},
+		{
+			"type": "shell",
+			"label": "Build and Upload (COM6)",
+			"command": "scons",
+			"args": [
+				"upload-nano",
+				"com_port=COM6"
+			],
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build",
+		},
+		{
+			"type": "shell",
+			"label": "Build and Upload (ISP)",
+			"command": "scons",
+			"args": [
+				"upload-isp",
+				"com_port=COM5"
+			],
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build",
 		}
 	]
 }

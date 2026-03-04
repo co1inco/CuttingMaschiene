@@ -49,3 +49,7 @@ hex = env.Program('source/main.c')
 elf = env.Command('source/main.elf', hex, '$OBJ_COPY -O ihex -R .eeprom $SOURCE $TARGET ')
 
 env.Command('upload', elf, "$AVRDUDE -c arduino -P $com_port -b 115200 -patmega328p -D -U flash:w:${SOURCE}:i")
+
+env.Command('upload-nano', elf, "$AVRDUDE -c arduino -P $com_port -b 57600 -p m328p -D -U flash:w:${SOURCE}:i")
+
+env.Command('upload-isp', elf, "$AVRDUDE -c avrisp -P $com_port -b 19200 -p m328p -D -U flash:w:${SOURCE}:i")
