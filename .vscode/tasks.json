@@ -38,6 +38,20 @@
 				"$gcc"
 			],
 			"group": "build",
+		},
+		
+		{
+			"type": "shell",
+			"label": "Build",
+			"command": "scons",
+			"args": [
+				"build",
+				"com_port=COM5"
+			],
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build",
 		}
 	]
 }
