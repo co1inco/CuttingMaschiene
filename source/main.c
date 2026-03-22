@@ -42,9 +42,57 @@ static inline uint32_t map_adc_to_period_us_log(uint16_t adc) {
 }
 
 
+const uint32_t speed_lut[] = {
+    50,
+    150,
+    300,
+    600,
+    1200,
+    2000,
+    3000,
+    // 4000,
+    // 5000
+};
+
+
+const size_t speed_lut_size = sizeof(speed_lut) / sizeof(speed_lut[0]);
+
+
+uint8_t selected_lut_index = 0;
+uint8_t selected_luts[2] = {
+    0,
+    6
+};
+const size_t lut_selections = sizeof(selected_luts) / sizeof(selected_luts[0]);
 
 
 
+uint32_t get_current_rpm() {
+    return speed_lut[selected_luts[selected_lut_index]];
+}
+
+void next_speed_mode() {
+    selected_lut_index++;
+    if (selected_lut_index >= lut_selections)
+        selected_lut_index = 0;
+
+}
+
+void prev_speed_mode() {
+    if (selected_lut_index == 0)
+        selected_lut_index = lut_selections;
+    selected_lut_index--;
+}
+
+void next_speed() {
+    if (selected_luts[selected_lut_index] < (speed_lut_size-1))
+        selected_luts[selected_lut_index]++;
+}
+
+void prev_speed() {
+    if (selected_luts[selected_lut_index] > 0)
+        selected_luts[selected_lut_index]--;
+}
 
 
 
@@ -65,11 +113,10 @@ int main(void) {
     // setup_timer1_ctc(top_value);
 
 
-    uint16_t slow_motor_speed = 300;
 
     bool move = false;
 
-    bool fast_mode = false;
+    // bool fast_mode = false;
     int down_counter_a = 100;
     int down_counter_b = 100;
 
@@ -85,12 +132,12 @@ int main(void) {
         uint8_t kHeld = remote_held();
         uint8_t kUp = remote_up();
 
-        if (IS_REMOTE_C(kDown) && slow_motor_speed > 50) {
-            slow_motor_speed -= 50;
+        if (IS_REMOTE_C(kDown)) {
+            next_speed();
         }
 
-        if (IS_REMOTE_D(kDown) && slow_motor_speed < 5000) {
-            slow_motor_speed += 50;
+        if (IS_REMOTE_D(kDown)) {
+            prev_speed();
         }
 
         if (IS_REMOTE_A(kUp)) {
@@ -102,11 +149,11 @@ int main(void) {
 
 
         if (IS_REMOTE_A(kDown) && down_counter_a < max_double_tap_cycles) {
-            fast_mode = true;
+            next_speed_mode();
         }
         
         if (IS_REMOTE_B(kDown) && down_counter_b < max_double_tap_cycles) {
-            fast_mode = true;
+            prev_speed_mode();
         }
         down_counter_a++;
         down_counter_b++;
@@ -122,16 +169,17 @@ int main(void) {
         }
 
         if (IS_REMOTE_A(kHeld) || IS_REMOTE_B(kHeld)) {
-            if (fast_mode) {
-                motor_set_rpm(adc_read_channel(1));
-            }
-            else {
-                motor_set_rpm(slow_motor_speed);
-            }
+            motor_set_rpm(get_current_rpm());
+            // if (fast_mode) {
+            //     motor_set_rpm(adc_read_channel(1));
+            // }
+            // else {
+            //     motor_set_rpm(slow_motor_speed);
+            // }
         }
         else {
             motor_set_rpm(0);
-            fast_mode = false;
+            // fast_mode = false;
         }
 
 
