@@ -136,8 +136,13 @@ void motor_set_rpm(int32_t rpm) {
         return;
     }
 
-    MotorDir direction = rpm > 0 ? MotorLeft : MotorRight;
-    motor_set_direction(direction);
+    // MotorDir direction = rpm > 0 ? MotorLeft : MotorRight;
+    // motor_set_direction(direction);
+
+    if (rpm < 0) {
+        rpm *= -1;
+    }
+
 
     uint16_t ticks = motor_rpm_to_ticks(rpm);
 

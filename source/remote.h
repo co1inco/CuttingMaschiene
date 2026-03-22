@@ -16,6 +16,11 @@
 
 
 void remote_init(void);
+void remote_update(void);
+uint8_t remote_down(void);
+uint8_t remote_held(void);
+uint8_t remote_up(void);
+uint8_t remote_double(void);
 
 
 uint8_t remote_read(void);

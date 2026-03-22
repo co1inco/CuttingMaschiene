@@ -2,11 +2,14 @@
 #include <avr/interrupt.h>
 #include <util/delay.h>
 #include <math.h>
+#include <stdbool.h>
+#include <stdio.h>
 
 #include "analog.h"
 #include "motor.h"
 #include "helper.h"
 #include "remote.h"
+#include "uart.h"
 
 
 #define MIN_PULSE_FREQ 2
@@ -42,9 +45,13 @@ static inline uint32_t map_adc_to_period_us_log(uint16_t adc) {
 
 
 
+
+
+
 int main(void) {
     motor_init();
     adc_init();
+    // uart_init();
 
     uint8_t analogIn = 0;
 
@@ -58,45 +65,75 @@ int main(void) {
     // setup_timer1_ctc(top_value);
 
 
+    uint16_t slow_motor_speed = 300;
+
+    bool move = false;
+
+    bool fast_mode = false;
+    int down_counter_a = 100;
+    int down_counter_b = 100;
+
+    const uint8_t max_double_tap_cycles = 8;
+
     while (1) {
         
         _delay_ms(25);
 
-        uint8_t flags = remote_read();
+        remote_update();
 
-        if (IS_REMOTE_B(flags)) { // B
+        uint8_t kDown = remote_down();
+        uint8_t kHeld = remote_held();
+        uint8_t kUp = remote_up();
 
-            adc = adc_read_channel(0);
-            period_us = -map_adc_to_period_us_log(adc);
+        if (IS_REMOTE_C(kDown) && slow_motor_speed > 50) {
+            slow_motor_speed -= 50;
+        }
+
+        if (IS_REMOTE_D(kDown) && slow_motor_speed < 5000) {
+            slow_motor_speed += 50;
+        }
+
+        if (IS_REMOTE_A(kUp)) {
+            down_counter_a = 0;
+        }
+        if (IS_REMOTE_B(kUp)) {
+            down_counter_b = 0;
+        }
+
+
+        if (IS_REMOTE_A(kDown) && down_counter_a < max_double_tap_cycles) {
+            fast_mode = true;
+        }
         
+        if (IS_REMOTE_B(kDown) && down_counter_b < max_double_tap_cycles) {
+            fast_mode = true;
         }
-        else if (IS_REMOTE_D(flags)) { // D
+        down_counter_a++;
+        down_counter_b++;
 
-            adc = adc_read_channel(1);
-            period_us = -map_adc_to_period_us_log(adc);
-
+        
+        if (IS_REMOTE_A(kDown)) {
+            motor_set_direction(MotorRight);
+            continue;
         }
-        else if (IS_REMOTE_C(flags)) { // C
-
-            adc = adc_read_channel(1);
-            period_us = map_adc_to_period_us_log(adc);
-
+        else if (IS_REMOTE_B(kDown)) {
+            motor_set_direction(MotorLeft);
+            continue;
         }
-        else if (IS_REMOTE_A(flags)) { // A
 
-            adc = adc_read_channel(0);
-            period_us = map_adc_to_period_us_log(adc);
-
+        if (IS_REMOTE_A(kHeld) || IS_REMOTE_B(kHeld)) {
+            if (fast_mode) {
+                motor_set_rpm(adc_read_channel(1));
+            }
+            else {
+                motor_set_rpm(slow_motor_speed);
+            }
         }
         else {
-            period_us = 0;
+            motor_set_rpm(0);
+            fast_mode = false;
         }
 
-
-        // motor_set_speed(period_us);
-
-        motor_set_rpm(adc_read_channel(0) * 2);
-        // motor_set_speed();
 
     }
 }
