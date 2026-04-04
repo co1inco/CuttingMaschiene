@@ -27,6 +27,7 @@
 
 
 typedef enum {
+    MotorDirNone = 0,
     MotorLeft = 1,
     MotorRight = 2
 } MotorDir;

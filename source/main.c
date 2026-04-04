@@ -42,14 +42,15 @@ static inline uint32_t map_adc_to_period_us_log(uint16_t adc) {
 }
 
 
-const uint32_t speed_lut[] = {
+int32_t speed_lut[] = {
     50,
     150,
     300,
     600,
     1200,
-    2000,
-    3000,
+    1900,
+    2500,
+    // 3000,
     // 4000,
     // 5000
 };
@@ -58,40 +59,51 @@ const uint32_t speed_lut[] = {
 const size_t speed_lut_size = sizeof(speed_lut) / sizeof(speed_lut[0]);
 
 
-uint8_t selected_lut_index = 0;
-uint8_t selected_luts[2] = {
-    0,
-    6
+uint8_t mode_current_config_index = 0;
+uint8_t mode_configs[2] = {
+    2,
+    5
 };
-const size_t lut_selections = sizeof(selected_luts) / sizeof(selected_luts[0]);
+const size_t mode_config_count = sizeof(mode_configs) / sizeof(mode_configs[0]);
 
 
 
-uint32_t get_current_rpm() {
-    return speed_lut[selected_luts[selected_lut_index]];
+int32_t get_current_rpm() {
+    return speed_lut[mode_configs[mode_current_config_index]];
 }
 
 void next_speed_mode() {
-    selected_lut_index++;
-    if (selected_lut_index >= lut_selections)
-        selected_lut_index = 0;
-
+    mode_current_config_index++;
+    if (mode_current_config_index >= mode_config_count)
+        mode_current_config_index = 0;
 }
 
 void prev_speed_mode() {
-    if (selected_lut_index == 0)
-        selected_lut_index = lut_selections;
-    selected_lut_index--;
+    if (mode_current_config_index == 0)
+        mode_current_config_index = mode_config_count;
+    mode_current_config_index--;
 }
 
 void next_speed() {
-    if (selected_luts[selected_lut_index] < (speed_lut_size-1))
-        selected_luts[selected_lut_index]++;
+    if (mode_configs[mode_current_config_index] < (speed_lut_size-1))
+        mode_configs[mode_current_config_index]++;
 }
 
 void prev_speed() {
-    if (selected_luts[selected_lut_index] > 0)
-        selected_luts[selected_lut_index]--;
+    if (mode_configs[mode_current_config_index] > 0)
+        mode_configs[mode_current_config_index]--;
+}
+
+int32_t moveTowards(int32_t value, int32_t target, int32_t speed) {
+    if (value < target) {
+        value = value + speed;
+        if (value > target) value = target;
+    }
+    else if (value > target) {
+        value = value - speed;
+        if (value < target) value = target;
+    }
+    return value;
 }
 
 
@@ -122,11 +134,25 @@ int main(void) {
 
     const uint8_t max_double_tap_cycles = 8;
 
+    int32_t current_speed = 0;
+    MotorDir current_direction = (MotorDir)0;
+
     while (1) {
         
         _delay_ms(25);
 
         remote_update();
+
+        uint16_t poti1 = adc_read_channel(0);
+        uint16_t poti2 = adc_read_channel(1);
+
+        uint16_t acceleration_poti = mode_current_config_index == 0 
+            ? poti1
+            : poti2;
+
+        // uint16_t acceleration_poti = mode_current_config_index == 0 
+        //     ? adc_read_channel(0)
+        //     : adc_read_channel(1);
 
         uint8_t kDown = remote_down();
         uint8_t kHeld = remote_held();
@@ -147,39 +173,86 @@ int main(void) {
             down_counter_b = 0;
         }
 
-
+        // Mode switch is on A/B because you want to fast tab C/D to change speed
         if (IS_REMOTE_A(kDown) && down_counter_a < max_double_tap_cycles) {
+            // prev_speed();
             next_speed_mode();
         }
         
         if (IS_REMOTE_B(kDown) && down_counter_b < max_double_tap_cycles) {
+            // next_speed();
             prev_speed_mode();
         }
         down_counter_a++;
         down_counter_b++;
 
-        
-        if (IS_REMOTE_A(kDown)) {
-            motor_set_direction(MotorRight);
-            continue;
-        }
-        else if (IS_REMOTE_B(kDown)) {
-            motor_set_direction(MotorLeft);
-            continue;
-        }
 
-        if (IS_REMOTE_A(kHeld) || IS_REMOTE_B(kHeld)) {
-            motor_set_rpm(get_current_rpm());
-            // if (fast_mode) {
-            //     motor_set_rpm(adc_read_channel(1));
-            // }
-            // else {
-            //     motor_set_rpm(slow_motor_speed);
-            // }
+        MotorDir targetDirection = MotorDirNone;
+        if (IS_REMOTE_A(kHeld)) {
+            targetDirection = MotorRight;
+        }
+        else if (IS_REMOTE_B(kHeld)) {
+            targetDirection = MotorLeft;
         }
         else {
-            motor_set_rpm(0);
-            // fast_mode = false;
+            targetDirection = current_direction;
+        }
+
+        int32_t targetSpeed = 0;
+        if (IS_REMOTE_A(kHeld) || IS_REMOTE_B(kHeld)) {
+            targetSpeed = get_current_rpm();
+        }
+        else {
+            // motor_set_rpm(0);
+            targetSpeed = 0;
+        }
+
+
+        if (acceleration_poti < 50) 
+        {
+            if (current_direction != targetDirection) {
+                motor_set_speed(0);
+                motor_set_direction(targetDirection);
+                current_direction = targetDirection;
+                continue;
+            }
+
+            motor_set_rpm(targetSpeed);
+            current_speed = targetSpeed;
+        }
+
+        else {
+            uint32_t acceleration = 1;
+
+            if (acceleration_poti > 975) {
+                acceleration = 5;
+            }
+            else if (acceleration_poti < 50) {
+                acceleration = 10000;
+            }
+            else {
+                acceleration = map(50, 975, 200 , 1, acceleration_poti);
+            }
+
+            // uint32_t acceleration = 1;
+
+            if (targetDirection != current_direction && current_speed != 0) {
+                targetSpeed = moveTowards(current_speed, 0, acceleration);
+            }
+            else if (targetDirection != current_direction) {
+                motor_set_speed(0);
+                motor_set_direction(targetDirection);
+                current_direction = targetDirection;
+                continue;
+            }
+            else {
+                targetSpeed = moveTowards(current_speed, targetSpeed, acceleration);
+            }
+
+            if (current_speed != targetSpeed) {
+                motor_set_rpm(targetSpeed);
+                current_speed = targetSpeed;
+            }
         }
 
 

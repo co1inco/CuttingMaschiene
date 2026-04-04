@@ -6,7 +6,7 @@
 #include "motor.h"
 
 
-static MotorDir OldDirection;
+static MotorDir OldDirection = (MotorDir)0;
 
 ISR(TIMER1_COMPA_vect) {
     // Start pulse: set PB1 (OC1A / Arduino D9) high
@@ -87,7 +87,7 @@ void motor_set_direction(MotorDir direction) {
 
     // Note: datasheet recommends at least 5us until the next PUL. Ignored for now
 
-    if (OldDirection == direction) 
+    if (OldDirection == direction || direction == MotorDirNone)
         return;
 
     if (direction == MotorLeft) {
